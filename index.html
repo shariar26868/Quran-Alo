@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quran Alo — Real-time Recognition</title>
+    <!-- Google Fonts: Inter & Noto Sans Arabic -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;600;800&family=Noto+Sans+Bengali:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b1120;
+            --card-bg: #1e293b;
+            --primary: #fbbf24;
+            --primary-hover: #f59e0b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --error: #ef4444;
+            --success: #10b981;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', 'Noto Sans Bengali', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .header {
+            width: 100%;
+            padding: 2rem;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+            background: linear-gradient(180deg, rgba(30,41,59,0.5) 0%, rgba(11,17,32,1) 100%);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            color: var(--primary);
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            flex-grow: 1;
+        }
+
+        /* --- Microphone Section --- */
+        .mic-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+            padding: 3rem 2rem;
+            background-color: var(--card-bg);
+            border-radius: 24px;
+            border: 1px solid var(--border);
+            box-shadow: 0 10px 30px -10px rgba(0,0,0,0.5);
+            transition: all 0.3s ease;
+        }
+
+        .mic-btn {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background-color: var(--primary);
+            border: none;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.4);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+        }
+
+        .mic-btn svg {
+            width: 40px;
+            height: 40px;
+            fill: #0b1120;
+        }
+
+        .mic-btn:hover {
+            transform: scale(1.05);
+            background-color: var(--primary-hover);
+        }
+
+        .mic-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Recording Animation */
+        .mic-btn.recording {
+            background-color: var(--error);
+            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            animation: pulse-red 1.5s infinite;
+        }
+
+        .mic-btn.recording svg {
+            fill: white;
+        }
+
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .status-text {
+            font-size: 1.2rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-align: center;
+            height: 1.5rem; /* fixed height to prevent layout shift */
+        }
+
+        .loader {
+            display: none;
+            width: 24px;
+            height: 24px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-radius: 50%;
+            border-top-color: var(--primary);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* --- Results Section --- */
+        .result-section {
+            display: none;
+            flex-direction: column;
+            gap: 1.5rem;
+            animation: slideUp 0.4s ease-out forwards;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .ayah-card {
+            background-color: var(--card-bg);
+            border-radius: 20px;
+            padding: 2.5rem;
+            border: 1px solid var(--border);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .ayah-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), #fffbeb);
+        }
+
+        .surah-badge {
+            display: inline-block;
+            background-color: rgba(251, 191, 36, 0.1);
+            color: var(--primary);
+            padding: 0.5rem 1rem;
+            border-radius: 100px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(251, 191, 36, 0.2);
+        }
+
+        .arabic-text {
+            font-family: 'Noto Sans Arabic', serif;
+            font-size: 2.5rem;
+            line-height: 1.6;
+            color: white;
+            text-align: center;
+            direction: rtl;
+            margin-bottom: 1.5rem;
+        }
+
+        .transcribed-text {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px dashed var(--border);
+        }
+
+        .tafsir-card {
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        .tafsir-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 1rem;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .tab-btn:hover {
+            color: white;
+            background-color: rgba(255,255,255,0.02);
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom: 2px solid var(--primary);
+            background-color: rgba(251, 191, 36, 0.05);
+        }
+
+        .tafsir-content {
+            padding: 2rem;
+            font-size: 1.1rem;
+            line-height: 1.8;
+            color: #cbd5e1;
+            white-space: pre-wrap;
+            direction: rtl; /* For Arabic tafsir */
+            font-family: 'Noto Sans Arabic', serif;
+        }
+        
+        .tafsir-content.bengali {
+            direction: ltr;
+            font-family: 'Noto Sans Bengali', sans-serif;
+            text-align: left;
+        }
+
+        /* Error state */
+        .error-card {
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+            padding: 1.5rem;
+            border-radius: 12px;
+            text-align: center;
+            display: none;
+        }
+        
+        .timing-info {
+            position: absolute;
+            bottom: 1rem;
+            right: 1.5rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <h1>Quran Alo</h1>
+        <p>Real-time Ayah Recognition via Voice</p>
+    </header>
+
+    <main class="container">
+        
+        <div class="mic-section">
+            <button id="micBtn" class="mic-btn" aria-label="Hold to speak">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+                </svg>
+            </button>
+            <div id="statusText" class="status-text">Click to start recording...</div>
+            <div id="loader" class="loader"></div>
+            
+            <div class="provider-toggle">
+                <label for="providerSelect">AI Engine:</label>
+                <select id="providerSelect">
+                    <option value="groq" selected>Groq (🚀 Ultra Fast)</option>
+                    <option value="openai">OpenAI (Standard)</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="errorCard" class="error-card"></div>
+
+        <div id="resultSection" class="result-section">
+            <div class="ayah-card">
+                <div id="surahBadge" class="surah-badge">Surah Al-Fatiha • Ayah 1</div>
+                <div id="arabicText" class="arabic-text">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ</div>
+                <div id="transcribedText" class="transcribed-text">Recognized: </div>
+                <div id="timingInfo" class="timing-info"></div>
+            </div>
+
+            <div class="tafsir-card">
+                <div id="tafsirTabs" class="tafsir-tabs">
+                    <!-- Tabs will be injected here -->
+                </div>
+                <div id="tafsirContent" class="tafsir-content">
+                    <!-- Tafsir text will be injected here -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <style>
+        .provider-toggle {
+            margin-top: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        .provider-toggle select {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 0.4rem 0.8rem;
+            border-radius: 8px;
+            outline: none;
+            cursor: pointer;
+        }
+        .provider-toggle select:hover {
+            border-color: var(--primary);
+        }
+    </style>
+
+    <script>
+        const micBtn = document.getElementById('micBtn');
+        const statusText = document.getElementById('statusText');
+        const loader = document.getElementById('loader');
+        const errorCard = document.getElementById('errorCard');
+        const resultSection = document.getElementById('resultSection');
+        const providerSelect = document.getElementById('providerSelect');
+        
+        const surahBadge = document.getElementById('surahBadge');
+        const arabicText = document.getElementById('arabicText');
+        const transcribedText = document.getElementById('transcribedText');
+        const timingInfo = document.getElementById('timingInfo');
+        const tafsirTabs = document.getElementById('tafsirTabs');
+        const tafsirContent = document.getElementById('tafsirContent');
+
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+
+        // --- Audio Recording Logic ---
+        
+        async function setupAudio() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) audioChunks.push(event.data);
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    audioChunks = [];
+                    await sendAudioToAPI(audioBlob);
+                };
+            } catch (err) {
+                console.error("Mic error:", err);
+                showError("Microphone access is required to use this feature.");
+                statusText.textContent = "Microphone blocked";
+            }
+        }
+
+        // Initialize mic on load
+        setupAudio();
+
+        // Single click toggle instead of hold-to-speak (better for desktop & mobile consistency)
+        micBtn.addEventListener('click', () => {
+            if (!mediaRecorder) return;
+
+            if (!isRecording) {
+                // Start
+                audioChunks = [];
+                mediaRecorder.start();
+                isRecording = true;
+                micBtn.classList.add('recording');
+                statusText.textContent = "Recording... Click again to stop.";
+                statusText.style.color = "#ef4444";
+                
+                // Hide previous results
+                resultSection.style.display = 'none';
+                errorCard.style.display = 'none';
+            } else {
+                // Stop
+                mediaRecorder.stop();
+                isRecording = false;
+                micBtn.classList.remove('recording');
+                statusText.textContent = `Processing with ${providerSelect.selectedOptions[0].text}...`;
+                statusText.style.color = "var(--primary)";
+                loader.style.display = "inline-block";
+                micBtn.style.display = "none";
+            }
+        });
+
+        // --- API Calls ---
+
+        async function sendAudioToAPI(audioBlob) {
+            const formData = new FormData();
+            formData.append('audio', audioBlob, 'recording.webm');
+            formData.append('provider', providerSelect.value); // groq or openai
+
+            try {
+                // Calls the FastAPI server at /api/recognize
+                const response = await fetch('/api/recognize', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                
+                resetUI();
+
+                if (!response.ok || !data.matched) {
+                    showError(data.message || "Could not recognize ayah. Please try again.");
+                    if(data.transcribed_text) {
+                        errorCard.innerHTML += `<br><small style="color: #94a3b8; margin-top: 10px; display:block;">Whisper heard: "${data.transcribed_text}"</small>`;
+                    }
+                    return;
+                }
+
+                renderResult(data);
+
+            } catch (err) {
+                resetUI();
+                showError("Network error. Make sure backend is running.");
+                console.error(err);
+            }
+        }
+
+        // --- UI Rendering ---
+
+        function resetUI() {
+            loader.style.display = "none";
+            micBtn.style.display = "flex";
+            statusText.textContent = "Click to start recording...";
+            statusText.style.color = "var(--text-muted)";
+            errorCard.style.display = "none";
+        }
+
+        function showError(msg) {
+            errorCard.textContent = msg;
+            errorCard.style.display = "block";
+        }
+
+        function renderResult(data) {
+            // Update Card Header
+            surahBadge.textContent = `${data.surah_name_en} (Surah ${data.surah_number}) • Ayah ${data.ayah_number}`;
+            arabicText.textContent = data.ayah_text;
+            transcribedText.textContent = `Recognized with ${data.confidence}% confidence: ${data.transcribed_text}`;
+            
+            // Timing
+            timingInfo.textContent = `Whisper: ${data.timing_ms.whisper}ms • Match: ${data.timing_ms.match}ms • Total: ${data.timing_ms.total}ms`;
+
+            // Setup Tafsir Tabs
+            tafsirTabs.innerHTML = '';
+            
+            if (data.tafsir && data.tafsir.length > 0) {
+                data.tafsir.forEach((t, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = `tab-btn ${index === 0 ? 'active' : ''}`;
+                    btn.textContent = t.type;
+                    btn.onclick = () => {
+                        // Handle active state
+                        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        
+                        // Update content
+                        tafsirContent.textContent = t.text;
+                        // Auto-detect if it's Bengali
+                        if (/[\u0980-\u09FF]/.test(t.text)) {
+                            tafsirContent.classList.add('bengali');
+                        } else {
+                            tafsirContent.classList.remove('bengali');
+                        }
+                    };
+                    tafsirTabs.appendChild(btn);
+                });
+                
+                // Trigger click on first tab to show content
+                tafsirTabs.children[0].click();
+            } else {
+                tafsirContent.textContent = "No tafsir available for this ayah.";
+                tafsirContent.classList.remove('bengali');
+            }
+
+            // Show Section
+            resultSection.style.display = 'flex';
+            
+            // Auto scroll slightly
+            setTimeout(() => {
+                resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 100);
+        }
+
+    </script>
+</body>
+</html>
